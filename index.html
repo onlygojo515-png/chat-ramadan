@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>🌙 Chat Ramadan</title>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: Arial;
+  background: #0b141a;
+  color: white;
+}
+
+/* رسالة صغيرة */
+#popup {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #202c33;
+  padding: 10px 20px;
+  border-radius: 8px;
+  display: none;
+  max-width: 260px;
+  text-align: center;
+  z-index: 999;
+}
+
+/* واجهة تسجيل الدخول */
+#login {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  background: linear-gradient(135deg, #00a884, #005c4b);
+}
+
+/* الحسابات عمودية */
+#accountsWrapper, #actionButtons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.accountItem, #actionButtons button{
+  background:white;
+  color:#005c4b;
+  padding:8px 20px;
+  border-radius:20px;
+  margin:5px;
+  cursor:pointer;
+  font-weight:bold;
+  border:none;
+  width:200px;
+  text-align:center;
+}
+
+/* الفورم */
+#formWrapper {
+  display:none;
+  flex-direction: column;
+  align-items: center;
+}
+
+#formWrapper input {
+  padding: 12px;
+  border-radius: 50px;
+  border: none;
+  margin-bottom: 10px;
+  width: 200px;
+}
+
+#formWrapper button {
+  padding: 8px 20px;
+  border-radius: 50px;
+  border: none;
+  background: white;
+  color: #005c4b;
+  font-weight: bold;
+  cursor: pointer;
+  margin-bottom: 8px;
+  width:200px;
+}
+
+/* الشات */
+#chatContainer { display: flex; flex-direction: column; height: 100%; }
+#header { background: #202c33; padding: 15px; display:flex; justify-content:space-between; align-items:center; }
+#chatBox { flex: 1; overflow-y: auto; padding: 10px; background: #121e26; }
+
+.msg {
+  max-width: 70%;
+  padding: 10px 15px;
+  margin: 5px 0;
+  border-radius: 15px;
+  display: block;
+  word-wrap: break-word;
+  line-height: 1.4em;
+}
+.msg.me { background: #00a884; margin-left: auto; }
+.msg.other { background: #005c4b; margin-right: auto; }
+
+.deleteBtn { cursor: pointer; margin-top:5px; display:block; }
+
+#inputArea { display: flex; padding: 10px; background: #202c33; }
+#inputArea input { flex: 1; padding: 10px; border-radius: 50px; border: none; }
+#inputArea button { margin-left: 10px; padding: 10px 20px; border-radius: 50px; border: none; background: #00a884; color: white; cursor: pointer; }
+
+/* القائمة الثلاث نقاط */
+#menu {
+  display:none;
+  position:absolute;
+  right:10px;
+  top:60px;
+  background:#202c33;
+  padding:15px;
+  border-radius:10px;
+  width:260px;
+  text-align:right;
+}
+#menu a{ color:#00a884; display:block; margin-top:5px; text-decoration:none; }
+#menu button{ display:block; margin-top:10px; padding:5px 10px; border:none; border-radius:5px; cursor:pointer; background:#00a884; color:white; }
+</style>
+</head>
+<body>
+
+<div id="popup"></div>
+
+<div id="login">
+  <h2>مرحبا بك</h2>
+
+  <!-- الحسابات -->
+  <div id="accountsWrapper"></div>
+
+  <!-- أزرار أفقي -->
+  <div id="actionButtons">
+    <button id="loginOtherBtn">تسجيل الدخول بحساب آخر</button>
+    <button id="createNewBtn">إنشاء حساب</button>
+  </div>
+
+  <!-- الفورم -->
+  <div id="formWrapper">
+    <input id="username" placeholder="أدخل الاسم">
+    <input id="password" type="password" placeholder="كلمة السر">
+    <button id="confirmBtn">تأكيد</button>
+    <button id="backBtn">رجوع</button>
+  </div>
+</div>
+
+<div id="chatContainer" style="display:none;">
+  <div id="header">
+    <span>🌙 Chat Ramadan</span>
+    <span onclick="toggleMenu()" style="cursor:pointer; font-size:20px;">⋮</span>
+  </div>
+
+  <div id="menu">
+    <p>المطور: ياسر</p>
+    <a href="https://www.instagram.com/only__kojo?igsh=bGUwcm55M3Nma3Bo" target="_blank">إنستغرام</a>
+    <a href="https://wa.me/212608656616" target="_blank">واتساب</a>
+    <button onclick="logout()">تسجيل خروج</button>
+    <button onclick="changePassword()">تغيير كلمة السر</button>
+  </div>
+
+  <div id="chatBox"></div>
+
+  <div id="inputArea">
+    <input id="message" placeholder="اكتب رسالة">
+    <button onclick="sendMessage()">إرسال</button>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "tajriba-44401.firebaseapp.com",
+  databaseURL: "https://tajriba-44401-default-rtdb.firebaseio.com",
+  projectId: "tajriba-44401",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let currentUser = "";
+
+/* رسالة صغيرة */
+function showPopup(text){
+  const pop = document.getElementById("popup");
+  pop.innerText = text;
+  pop.style.display="block";
+  setTimeout(()=>pop.style.display="none",2000);
+}
+
+/* تحميل الحسابات */
+function loadAccounts(){
+  db.ref("accounts").once("value", snap=>{
+    const list = document.getElementById("accountsWrapper");
+    list.innerHTML="";
+    snap.forEach(child=>{
+      const name = child.key;
+      list.innerHTML += `<div class="accountItem" onclick="showForm('${name}')">${name}</div>`;
+    });
+  });
+}
+
+/* إظهار الفورم فقط */
+function showForm(name){
+  document.getElementById("accountsWrapper").style.display="none";
+  document.getElementById("actionButtons").style.display="none";
+  const form = document.getElementById("formWrapper");
+  form.style.display="flex";
+  document.getElementById("username").value = name || "";
+}
+
+/* أزرار البداية */
+document.getElementById("loginOtherBtn").onclick = ()=>{ showForm(""); };
+document.getElementById("createNewBtn").onclick = ()=>{ showForm(""); };
+
+/* زر رجوع */
+document.getElementById("backBtn").onclick = ()=>{
+  document.getElementById("formWrapper").style.display="none";
+  document.getElementById("accountsWrapper").style.display="flex";
+  document.getElementById("actionButtons").style.display="flex";
+  document.getElementById("username").value="";
+  document.getElementById("password").value="";
+};
+
+/* زر تأكيد */
+document.getElementById("confirmBtn").onclick = ()=>{
+  const name = document.getElementById("username").value.trim();
+  const pass = document.getElementById("password").value.trim();
+  if(!name || !pass) return showPopup("أدخل الاسم وكلمة السر");
+
+  db.ref("accounts/"+name).once("value", snap=>{
+    if(!snap.exists()){
+      // إنشاء حساب إذا غير موجود
+      db.ref("accounts/"+name).set({password:pass});
+      showPopup("تم إنشاء الحساب ✅");
+    } else if(snap.val().password !== pass){
+      showPopup("كلمة سر خطأ ❌❌");
+      return;
+    }
+    // تسجيل الدخول
+    currentUser = name;
+    localStorage.setItem("chatUser", JSON.stringify({name, password:pass}));
+    document.getElementById("login").style.display="none";
+    document.getElementById("chatContainer").style.display="flex";
+  });
+};
+
+/* إرسال رسالة */
+function sendMessage(){
+  const msg = message.value.trim();
+  if(!msg) return;
+  db.ref("messages").push({name:currentUser,text:msg});
+  message.value="";
+}
+
+/* عرض الرسائل */
+db.ref("messages").on("child_added", snap=>{
+  const data = snap.val();
+  const div = document.createElement("div");
+  div.className="msg "+(data.name===currentUser?"me":"other");
+  div.innerHTML = `<b>${data.name}</b><br>${data.text}`;
+  chatBox.appendChild(div);
+});
+
+/* تسجيل خروج */
+function logout(){
+  localStorage.removeItem("chatUser");
+  location.reload();
+}
+
+/* تغيير كلمة السر */
+function changePassword(){
+  const newPass = prompt("أدخل كلمة السر الجديدة:");
+  if(newPass){
+    db.ref("accounts/"+currentUser+"/password").set(newPass);
+    showPopup("تم تغيير كلمة السر ✅");
+  }
+}
+
+/* القائمة الثلاث نقاط */
+function toggleMenu(){
+  menu.style.display = menu.style.display==="block"?"none":"block";
+}
+
+/* تحميل الحسابات عند البداية */
+window.onload = function(){
+  loadAccounts();
+  const savedUser = localStorage.getItem("chatUser");
+  if(savedUser){
+    const userData = JSON.parse(savedUser);
+    currentUser = userData.name;
+    document.getElementById("login").style.display="none";
+    document.getElementById("chatContainer").style.display="flex";
+  }
+};
+</script>
+
+</body>
+</html>
